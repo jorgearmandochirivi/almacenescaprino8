@@ -45,12 +45,12 @@ for (const date of ['2026-11-25','2026-12-01','2027-11-26']) {
 }
 console.log('Black Days: cantidades, fechas, exclusiones y recálculo correctos.');
 
-for (const store of [6, '6', 16, '16', 5, 7, 15, 17, 60, 160, 24000]) {
+for (const store of [1, '1', 2, 6, '6', 16, '16', 5, 7, 15, 17, 60, 160, 24000]) {
   for (const date of ['2026-11-23', '2026-11-24', '2026-11-25', '2026-11-26', '2026-11-30', '2026-12-01']) {
     const c = cart([{}], store);
-    const active = date >= '2026-11-26' && date <= '2026-11-30';
+    const active = Number(store) !== 1 && date >= '2026-11-26' && date <= '2026-11-30';
     assert.equal(c.run(date), active, `almacén ${store}, fecha ${date}`);
     assert.equal(c.elements.DescuentoLin1.value, active ? 10 : '');
   }
 }
-console.log('Black Days: todos los almacenes activos, incluida Venta Fábrica (16); vigencia del 26 al 30.');
+console.log('Black Days: Unicentro (1) en pausa; demás almacenes activos; vigencia del 26 al 30.');
