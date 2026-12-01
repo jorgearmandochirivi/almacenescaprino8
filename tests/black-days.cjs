@@ -2,7 +2,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const vm = require('node:vm');
 const source = fs.readFileSync(__dirname + '/../Movimiento/Factura.php', 'utf8');
-const fn = source.slice(source.indexOf('function aplicar_black_days('), source.indexOf('function calculatotal('));
+const fn = source.slice(source.indexOf('function ajustar_descuento_manual('), source.indexOf('function calculatotal('));
 function cart(rows, puntoVenta = 17) {
   const elements = {ObservacionDescuento: {value: ''}};
   rows.forEach((row, i) => {
@@ -12,7 +12,7 @@ function cart(rows, puntoVenta = 17) {
   const ctx = {document: {frm: {IDPuntoVenta: {value: puntoVenta}, ITEM: {value: rows.length}, elements}}, Intl, Date};
   vm.createContext(ctx);
   vm.runInContext(fn, ctx);
-  return {elements, run: date => ctx.aplicar_black_days(date)};
+  return {elements, adjust: field => ctx.ajustar_descuento_manual(field), run: date => ctx.aplicar_black_days(date)};
 }
 for (const [qty, rate] of [[1,10],[2,15],[3,20],[4,20]]) {
   const c = cart([{Cantidad: qty}]);
@@ -60,3 +60,25 @@ for (const [qty, rate] of [[1,10],[2,15],[3,20]]) {
   c.run('2026-12-01');
   assert.equal(c.elements.DescuentoLin1.value, rate);
 }
+
+const manual = cart([{Cantidad: 3}, {}], 16);
+manual.run('2026-12-01');
+manual.elements.DescuentoLin1.value = '12,5';
+manual.adjust(manual.elements.DescuentoLin1);
+manual.run('2026-12-01');
+manual.run('2026-12-01');
+assert.equal(manual.elements.DescuentoLin1.value, 12.5);
+assert.equal(manual.elements.DescuentoLin2.value, 20);
+manual.elements.DescuentoLin1.value = '0';
+manual.adjust(manual.elements.DescuentoLin1);
+manual.run('2026-12-01');
+assert.equal(manual.elements.DescuentoLin1.value, 0);
+manual.elements.DescuentoLin1.value = '';
+manual.adjust(manual.elements.DescuentoLin1);
+manual.run('2026-12-01');
+assert.equal(manual.elements.DescuentoLin1.value, 20);
+const otherStore = cart([{}], 1);
+otherStore.elements.DescuentoLin1.value = '8';
+otherStore.adjust(otherStore.elements.DescuentoLin1);
+assert.equal(otherStore.elements.DescuentoLin1.blackDaysManual, undefined);
+console.log('Descuento manual: exclusivo para almacén 16, conserva cero y decimales y permite volver al automático.');

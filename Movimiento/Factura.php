@@ -1918,6 +1918,19 @@ function print_form($id, $newmode, $title, $submit_caption, $frm = "")
 		}
 
 
+		function ajustar_descuento_manual(campo) {
+			if (Number(document.frm.IDPuntoVenta.value) !== 16) return;
+			var valor = campo.value.trim().replace(',', '.');
+			if (valor === '') {
+				delete campo.blackDaysManual;
+			} else if (isFinite(Number(valor)) && Number(valor) >= 0 && Number(valor) <= 100) {
+				campo.blackDaysManual = Number(valor);
+			} else {
+				alert('El descuento debe estar entre 0 y 100.');
+				campo.value = campo.blackDaysManual !== undefined ? campo.blackDaysManual : '';
+			}
+		}
+
 		// Black Days: fechas inclusivas en la zona horaria de las tiendas.
 		function aplicar_black_days(fecha) {
 			fecha = fecha || new Intl.DateTimeFormat('sv-SE', {timeZone: 'America/Bogota', year: 'numeric', month: '2-digit', day: '2-digit'}).format(new Date());
@@ -1957,6 +1970,15 @@ function print_form($id, $newmode, $title, $submit_caption, $frm = "")
 				campo.style.background = '#CCFFCC';
 			});
 			if (porcentaje) observacion.value = 'Black Days 2026: ' + porcentaje + '% adicional en calzado';
+			if (Number(document.frm.IDPuntoVenta.value) === 16) {
+				for (var n = 1; n <= Number(document.frm.ITEM.value); n++) {
+					var campo = document.frm.elements['DescuentoLin' + n];
+					if (campo.blackDaysManual !== undefined) {
+						campo.value = campo.blackDaysManual;
+						observacion.value = 'Black Days 2026: ajuste manual por producto';
+					}
+				}
+			}
 			return true;
 		}
 
@@ -3802,6 +3824,8 @@ function print_form($id, $newmode, $title, $submit_caption, $frm = "")
 			document.frm.elements["TipoReferencia" + contador].value = "";
 			document.frm.elements["Descuento" + contador].value = "";
 			document.frm.elements["DescuentoLin" + contador].value = "";
+			delete document.frm.elements["DescuentoLin" + contador].blackDaysManual;
+			delete document.frm.elements["DescuentoLin" + contador].blackDaysAnterior;
 			document.frm.elements["PrimerDescuentoLin" + contador].value = "";
 
 			if (document.frm.elements["DescuentoCumple"].value == 1) {
@@ -4557,7 +4581,7 @@ function print_form($id, $newmode, $title, $submit_caption, $frm = "")
 															<td align="center"><input type=number name=Cantidad<?= $i ?> id=Cantidad<?= $i ?> value="<?php echo $frm[$cantidad] ?>" class="tbox" size=5 onblur="promo_segundo_par(); promo_segundo_par_con_talla(); pague_2_lleve_3(); promo_sandiego_zapatos(); if(!compruebamaximo(this.value,<?= $i ?>)) this.value = ''; else calculatotal(this.value,<?= $i ?>);" min="1" max="10" oninput="if(this.value > 10) this.value = 10; if(this.value < 1) this.value = 1;"></td>
 															<td align="left"><input type=text readonly id="ValorU<?= $i ?>" name=ValorU<?= $i ?> value="<?php echo $frm[$valoru] ?>" class="tbox" size=10 onblur=" setvalor(this.value,<?= $i ?>);calculatotal(this.value,<?= $i ?>); "></td>
 															<td align="center">
-																<input type=text name="DescuentoLin<?= $i ?>" value="<?php echo $frm[$descuentolin] ?>" onblur="calculatotal(this.value,<?= $i ?>);" onblur="calculatotal(this.value,<?= $i ?>);" class="tbox descuento_linea" size=3 maxlength="3" <?php if ($habilita_descuento == "N") echo "readonly"; ?>>
+																<input type=text name="DescuentoLin<?= $i ?>" value="<?php echo $frm[$descuentolin] ?>" onchange="ajustar_descuento_manual(this);" onblur="calculatotal(this.value,<?= $i ?>);" class="tbox descuento_linea" size=5 maxlength="6" <?php if ($habilita_descuento == "N" && (int)$IDPuntoVenta !== 16) echo "readonly"; ?>>
 																<input type=hidden name="PrimerDescuentoLin<?= $i ?>" value="<?php echo $frm[$descuentolin] ?>">
 															</td>
 															<td align="left"><input type=text readonly name=Total<?= $i ?> value="<?php echo $frm[$total] ?>" class="tbox" size=10></td>
