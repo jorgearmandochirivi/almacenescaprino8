@@ -3898,6 +3898,11 @@ function print_form($id, $newmode, $title, $submit_caption, $frm = "")
 																$consecutivosig = get_maxID("Factura WHERE IDPuntoVenta = '$IDPuntoVenta' and FechaFactura >='2022-11-21 00:00:00'", "NumeroFactura");
 															endif;
 
+														// San Diego: iniciar en 18980 y continuar con el consecutivo calculado.
+														if ((int)$IDPuntoVenta === 24) {
+															$consecutivosig = max(18980, (int)$consecutivosig);
+														}
+
 
 															/*
 														//Para salitre se hizo un cambio de repetir numeros con otra inicial
