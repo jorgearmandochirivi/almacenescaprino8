@@ -1921,8 +1921,10 @@ function print_form($id, $newmode, $title, $submit_caption, $frm = "")
 		// Black Days: fechas inclusivas en la zona horaria de las tiendas.
 		function aplicar_black_days(fecha) {
 			fecha = fecha || new Intl.DateTimeFormat('sv-SE', {timeZone: 'America/Bogota', year: 'numeric', month: '2-digit', day: '2-digit'}).format(new Date());
-			// Black Days aplica a todos los almacenes.
-			var activa = fecha >= '2026-11-26' && fecha <= '2026-11-30';
+			// Extensión temporal para registrar ventas pendientes de tienda virtual (16).
+			// Retirar cuando el usuario confirme que terminó de pasar las ventas.
+			var extensionTiendaVirtual = Number(document.frm.IDPuntoVenta.value) === 16 && fecha >= '2026-12-01';
+			var activa = (fecha >= '2026-11-26' && fecha <= '2026-11-30') || extensionTiendaVirtual;
 			var items = [];
 			var pares = 0;
 			for (var n = 1; n <= Number(document.frm.ITEM.value); n++) {
