@@ -1,6 +1,6 @@
 <?php
-	include("../config.inc.php");
-	Encabezado();
+	require __DIR__ . "/accesoBonos.php";
+
 	
     $sql_clientes = "SELECT * FROM BonoFidelizacion WHERE 1 ";
 	$now_date = date('m-d-Y H:i');
@@ -11,7 +11,7 @@
 	
 	
 	header("Pragma: ");
-	header("Cache-Control: ");
+
 	header("Expires: Mon, 26 Jul 1997 05:00:00 GMT");
 	header("Last-Modified: " . gmdate("D, d M Y H:i:s") . " GMT");
 	header("Content-Type: application/$file_type; charset=ISO-8859-1");
@@ -55,10 +55,10 @@
 			echo get_field("Factura","NumeroFactura","IDFactura",$row["IDFactura"]) . $sep;
 			echo substr($row["FechaRedimido"],0,10) . $sep;
 			
-			if($row[Estado]=="R"){				
+			if($row["Estado"]=="R"){
 				$sql_factura_redimido = db_query("Select * From Factura Where IDFactura = '".$row["IDFactura"]."' and IDPuntoVenta = '".$row["IDPuntoVentaRedimido"]."'");
 				$row_factura_redimido = db_fetch_array($sql_factura_redimido);
-				echo "$".number_format($row_factura_redimido["ValorTotal"],0,',','.') . $sep;
+				echo ($row_factura_redimido ? "$".number_format($row_factura_redimido["ValorTotal"],0,',','.') : "") . $sep;
 			}
 			else{
 				echo "" . $sep;	
