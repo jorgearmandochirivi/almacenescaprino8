@@ -1,11 +1,18 @@
 <?php
-include("../admin/config.inc.php");
+$parametrosBono = $_GET;
+$_GET = $_POST = [];
+require __DIR__ . '/../admin/config.inc.php';
+require_once __DIR__ . '/../admin/lib/bonos.php';
+if (!sesionBonos(true)) {
+    http_response_code(403);
+    exit;
+}
 if (!class_exists('PdfModern')) {
 	require_once(__DIR__ . "/../admin/lib/PdfModern.php");
 }
 require_once $libdir . 'codigobarras.php';
 
-$id_bonos = array_filter(array_map('intval', explode('|', $_GET['id'] ?? '')));
+$id_bonos = array_filter(array_map('intval', explode('|', $parametrosBono['id'] ?? '')));
 $ruta_logo = __DIR__ . '/../images/cabezote actual-01.png';
 $logo = is_readable($ruta_logo) ? 'data:image/png;base64,' . base64_encode(file_get_contents($ruta_logo)) : '';
 
@@ -15,8 +22,8 @@ if (empty($id_bonos)) {
 }
 
 // El correo usa una URL dinámica del código de barras y ya no depende de archivos en disco.
-if (!empty($_GET['correo']) && !empty($_GET['id_cliente'])) {
-	envia_bono_cliente((int) $_GET['id_cliente'], $id_bonos);
+if (!empty($parametrosBono['correo']) && !empty($parametrosBono['id_cliente'])) {
+	envia_bono_cliente((int) $parametrosBono['id_cliente'], $id_bonos);
 }
 
 ob_start();
