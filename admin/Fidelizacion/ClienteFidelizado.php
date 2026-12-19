@@ -1,5 +1,7 @@
 <body> <?php 
 
+require_once __DIR__ . "/../lib/clientes_fidelizados.php";
+
 $TitleMod ="Cliente Fidelizado";
 
 $Table = "Cliente";
@@ -127,8 +129,7 @@ if($permisos[0] >= 2)
 				delete($ID);
 			break;
 			case "list" :
-			$sql = make_qry_string($HTTP_GET_VARS);
-			list_r($sql);
+			list_r();
 			break;
 			default :
 					list_r();
@@ -532,12 +533,12 @@ if($newmode <> "insert")
 *******************************************************************************************/
 	function list_r($sql=""){
 		Global $TitleMod,$MOD,$Table,$Key,$listar;
-	if(empty($sql))
-	 	$sql =  "SELECT * FROM $Table Where ClubSuavidad = 'S' ORDER BY $Key";
-	else{
-		//$sql = str_replace("Where 1","Where 1 and ClubSuavidad = 'S'",$sql);
-		$sql = str_replace("Where 1","Where 1 and ClubSuavidad = 'S'",$sql);
-	}
+    try {
+        $sql = fidelizados_list_sql($_GET);
+    } catch (InvalidArgumentException $e) {
+        echo htmlspecialchars($e->getMessage(), ENT_QUOTES, 'UTF-8');
+        return;
+    }
 
 
 		$nav = new buildNav;
@@ -587,7 +588,7 @@ if($newmode <> "insert")
 
 		<tr>
 			<td align="left" bgcolor="#E9E9E9" >
-            <a href="Fidelizacion/exportafidelizados.php">
+            <a href="<?php echo htmlspecialchars(fidelizados_export_url($_GET), ENT_QUOTES, 'UTF-8'); ?>">
             <img src="../images/excel_icon.gif" width="20" height="20" border="0" >Exportar Registros
             </a>
             </td>
@@ -605,11 +606,11 @@ if($newmode <> "insert")
 <table width=100% border=0 cellspacing=1 cellpadding=0>
 <tr>
 						<td align=center class=rowform valign=middle bgcolor=#DBEAF5 width=69>Editar</td>
-						<td class=rowform nowrap bgcolor=#DBEAF5> <a style="color: #3A4F6C;text-decoration: none" href="<?php  echo "?mod=$MOD&field=".$_GET['field']."&QryString=".$_GET['QryString']."&order_by=Cedula&in_order=".$order."&listar=".$nav->limit; ?>&action=list">Cedula&nbsp;<?php  if($_GET['order_by']=="Cedula"){?><img src="images/<?php echo $img?>" border=0><?php }?></a> </td>
-						<td class=rowform nowrap bgcolor=#DBEAF5> <a style="color: #3A4F6C;text-decoration: none" href="<?php  echo "?mod=$MOD&field=".$_GET['field']."&QryString=".$_GET['QryString']."&order_by=Nombre&in_order=".$order."&listar=".$nav->limit; ?>&action=list">Nombre&nbsp;<?php  if($_GET['order_by']=="Nombre"){?><img src="images/<?php echo $img?>" border=0><?php }?></a> </td><td class=rowform nowrap bgcolor=#DBEAF5> <a style="color: #3A4F6C;text-decoration: none" href="<?php  echo "?mod=$MOD&field=".$_GET['field']."&QryString=".$_GET['QryString']."&order_by=Apellido&in_order=".$order."&listar=".$nav->limit; ?>&action=list">Apellidos&nbsp;<?php  if($_GET['order_by']=="Apellidos"){?><img src="images/<?php echo $img?>" border=0><?php }?></a> </td><td class=rowform nowrap bgcolor=#DBEAF5> <a style="color: #3A4F6C;text-decoration: none" href="<?php  echo "?mod=$MOD&field=".$_GET['field']."&QryString=".$_GET['QryString']."&order_by=Telefono&in_order=".$order."&listar=".$nav->limit; ?>&action=list">Telefono&nbsp;<?php  if($_GET['order_by']=="Telefono"){?><img src="images/<?php echo $img?>" border=0><?php }?></a> </td>
-						<td class=rowform nowrap bgcolor=#DBEAF5> <a style="color: #3A4F6C;text-decoration: none" href="<?php  echo "?mod=$MOD&field=".$_GET['field']."&QryString=".$_GET['QryString']."&order_by=Celular&in_order=".$order."&listar=".$nav->limit; ?>&action=list">Celular&nbsp;<?php  if($_GET['order_by']=="Celular"){?><img src="images/<?php echo $img?>" border=0><?php }?></a> </td>
-						<td class=rowform nowrap bgcolor=#DBEAF5> <a style="color: #3A4F6C;text-decoration: none" href="<?php  echo "?mod=$MOD&field=".$_GET['field']."&QryString=".$_GET['QryString']."&order_by=IDCiudad&in_order=".$order."&listar=".$nav->limit; ?>&action=list">IDCiudad&nbsp;<?php  if($_GET['order_by']=="IDCiudad"){?><img src="images/<?php echo $img?>" border=0><?php }?></a> </td>
-						<td class=rowform nowrap bgcolor=#DBEAF5> <a style="color: #3A4F6C;text-decoration: none" href="<?php  echo "?mod=$MOD&field=".$_GET['field']."&QryString=".$_GET['QryString']."&order_by=Publicar&in_order=".$order."&listar=".$nav->limit; ?>&action=list">Publicar&nbsp;<?php  if($_GET['order_by']=="Publicar"){?><img src="images/<?php echo $img?>" border=0><?php }?></a> </td>
+						<td class=rowform nowrap bgcolor=#DBEAF5> <a style="color: #3A4F6C;text-decoration: none" href="<?php  echo "?mod=$MOD&field=".$_GET['field']."&QryString=".urlencode($_GET['QryString'] ?? '')."&order_by=Cedula&in_order=".$order."&listar=".$nav->limit; ?>&limit1=<?php echo urlencode($_GET['limit1'] ?? ''); ?>&limit2=<?php echo urlencode($_GET['limit2'] ?? ''); ?>&action=list">Cedula&nbsp;<?php  if($_GET['order_by']=="Cedula"){?><img src="images/<?php echo $img?>" border=0><?php }?></a> </td>
+						<td class=rowform nowrap bgcolor=#DBEAF5> <a style="color: #3A4F6C;text-decoration: none" href="<?php  echo "?mod=$MOD&field=".$_GET['field']."&QryString=".urlencode($_GET['QryString'] ?? '')."&order_by=Nombre&in_order=".$order."&listar=".$nav->limit; ?>&limit1=<?php echo urlencode($_GET['limit1'] ?? ''); ?>&limit2=<?php echo urlencode($_GET['limit2'] ?? ''); ?>&action=list">Nombre&nbsp;<?php  if($_GET['order_by']=="Nombre"){?><img src="images/<?php echo $img?>" border=0><?php }?></a> </td><td class=rowform nowrap bgcolor=#DBEAF5> <a style="color: #3A4F6C;text-decoration: none" href="<?php  echo "?mod=$MOD&field=".$_GET['field']."&QryString=".urlencode($_GET['QryString'] ?? '')."&order_by=Apellido&in_order=".$order."&listar=".$nav->limit; ?>&limit1=<?php echo urlencode($_GET['limit1'] ?? ''); ?>&limit2=<?php echo urlencode($_GET['limit2'] ?? ''); ?>&action=list">Apellidos&nbsp;<?php  if($_GET['order_by']=="Apellidos"){?><img src="images/<?php echo $img?>" border=0><?php }?></a> </td><td class=rowform nowrap bgcolor=#DBEAF5> <a style="color: #3A4F6C;text-decoration: none" href="<?php  echo "?mod=$MOD&field=".$_GET['field']."&QryString=".urlencode($_GET['QryString'] ?? '')."&order_by=Telefono&in_order=".$order."&listar=".$nav->limit; ?>&limit1=<?php echo urlencode($_GET['limit1'] ?? ''); ?>&limit2=<?php echo urlencode($_GET['limit2'] ?? ''); ?>&action=list">Telefono&nbsp;<?php  if($_GET['order_by']=="Telefono"){?><img src="images/<?php echo $img?>" border=0><?php }?></a> </td>
+						<td class=rowform nowrap bgcolor=#DBEAF5> <a style="color: #3A4F6C;text-decoration: none" href="<?php  echo "?mod=$MOD&field=".$_GET['field']."&QryString=".urlencode($_GET['QryString'] ?? '')."&order_by=Celular&in_order=".$order."&listar=".$nav->limit; ?>&limit1=<?php echo urlencode($_GET['limit1'] ?? ''); ?>&limit2=<?php echo urlencode($_GET['limit2'] ?? ''); ?>&action=list">Celular&nbsp;<?php  if($_GET['order_by']=="Celular"){?><img src="images/<?php echo $img?>" border=0><?php }?></a> </td>
+						<td class=rowform nowrap bgcolor=#DBEAF5> <a style="color: #3A4F6C;text-decoration: none" href="<?php  echo "?mod=$MOD&field=".$_GET['field']."&QryString=".urlencode($_GET['QryString'] ?? '')."&order_by=IDCiudad&in_order=".$order."&listar=".$nav->limit; ?>&limit1=<?php echo urlencode($_GET['limit1'] ?? ''); ?>&limit2=<?php echo urlencode($_GET['limit2'] ?? ''); ?>&action=list">IDCiudad&nbsp;<?php  if($_GET['order_by']=="IDCiudad"){?><img src="images/<?php echo $img?>" border=0><?php }?></a> </td>
+						<td class=rowform nowrap bgcolor=#DBEAF5> <a style="color: #3A4F6C;text-decoration: none" href="<?php  echo "?mod=$MOD&field=".$_GET['field']."&QryString=".urlencode($_GET['QryString'] ?? '')."&order_by=Publicar&in_order=".$order."&listar=".$nav->limit; ?>&limit1=<?php echo urlencode($_GET['limit1'] ?? ''); ?>&limit2=<?php echo urlencode($_GET['limit2'] ?? ''); ?>&action=list">Publicar&nbsp;<?php  if($_GET['order_by']=="Publicar"){?><img src="images/<?php echo $img?>" border=0><?php }?></a> </td>
 						<td align=center  class=rowform valign=middle bgcolor=#DBEAF5 width=69>Eliminar</td>
 					</tr>
 
@@ -658,20 +659,20 @@ else
 	<tr>
 				<td class="rowform" align="center" colspan=8>
 					<select name="field" id="Buscar por" class="popup">
-						<option value="Cedula">Cedula</option>
-						<option value="Nombre">Nombre</option>
-						<option value="Apellido">Apellido</option>
-						<option value="Telefono">Telefono</option>
-						<option value="AutoriazaMail">AutorizaMail</option>
+						<option value="Cedula" <?php if (($_GET['field'] ?? 'Cedula') === 'Cedula') echo 'selected'; ?>>Cedula</option>
+						<option value="Nombre" <?php if (($_GET['field'] ?? 'Cedula') === 'Nombre') echo 'selected'; ?>>Nombre</option>
+						<option value="Apellido" <?php if (($_GET['field'] ?? 'Cedula') === 'Apellido') echo 'selected'; ?>>Apellido</option>
+						<option value="Telefono" <?php if (($_GET['field'] ?? 'Cedula') === 'Telefono') echo 'selected'; ?>>Telefono</option>
+						<option value="AutorizaMail" <?php if (($_GET['field'] ?? 'Cedula') === 'AutorizaMail') echo 'selected'; ?>>AutorizaMail</option>
 						<!--<option value="Ciudad.Descripcion">Ciudad</option>-->
-					</select> <input type="text" size="20" name="QryString" id="Buscar Por" class="post"> Entre <input type=text readonly size=10 class=input name=limit1>
+					</select> <input type="text" size="20" name="QryString" id="Buscar Por" class="post" value="<?php echo htmlspecialchars($_GET['QryString'] ?? '', ENT_QUOTES, 'UTF-8'); ?>"> Entre <input type=text readonly size=10 class=input name=limit1 value="<?php echo htmlspecialchars($_GET['limit1'] ?? '', ENT_QUOTES, 'UTF-8'); ?>">
 					<script language='JavaScript1.2'>
 								<!--
 								if (!document.layers)
 								document.write("<img src=jscripts/imagescalendar/cal.gif onmouseover=this.style.cursor='hand' onclick='popUpCalendar(this, document.frm.limit1,\"yyyy-mm-dd\")' width=16 height=16 border=0>")
 								//-->
 					</script>
-					 y <input type=text size=10 readonly class=input name=limit2>
+					 y <input type=text size=10 readonly class=input name=limit2 value="<?php echo htmlspecialchars($_GET['limit2'] ?? '', ENT_QUOTES, 'UTF-8'); ?>">
 					<script language='JavaScript1.2'>
 								<!--
 								if (!document.layers)

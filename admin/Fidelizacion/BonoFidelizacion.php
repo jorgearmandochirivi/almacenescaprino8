@@ -192,7 +192,7 @@ else
 			<td class=titlemedium  bgcolor=#9daac6><?php  echo $info;?></td>
 		</tr>
 <tr>
-  <td class=texto bgcolor=#DBEAF5 colspan=10 nowrap><a href="Fidelizacion/exportabonos.php"><img src="../images/excel_icon.gif" alt="" width="20" height="20" border="0" >Exportar Registros </a>
+  <td class=texto bgcolor=#DBEAF5 colspan=10 nowrap><a href="Fidelizacion/exportabonos.php"><img src="../images/excel_icon.gif" alt="" width="20" height="20" border="0" >Exportar Registros </a> | <a href="Fidelizacion/exportarVigentes.php">Bonos disponibles vigentes (.xlsx)</a>
     &nbsp;|&nbsp; <a href="Fidelizacion/exportarBrevo.php" title="Bonos vigentes, un contacto por correo, con autorización de correo">Exportar contactos para Brevo (CSV)</a></td>
 </tr>
 <tr>

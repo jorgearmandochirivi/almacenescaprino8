@@ -78,6 +78,7 @@
 			"\"sexo\":\"" . $r_referencia["Sexo"] . "\"",
 			"\"tipotalla\":\"" . $r_referencia["IDTipoTalla"] . "\"",
 			"\"tiporeferencia\":\"" . $r_referencia["IDTipoReferencia"] . "\"",
+			"\"eszapato\":\"" . (((int)$r_referencia["IDTipoReferencia"] >= 1 && (int)$r_referencia["IDTipoReferencia"] <= 9) ? "1" : "0") . "\"",
 			"\"descuento\":\"" . $Descuento. "\""
 		);
 

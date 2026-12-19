@@ -71,6 +71,14 @@ if ($permisos[0] >= 2) {
 				$_POST['ValorIVA'] = preg_replace("/[\$\%\!\@\#\^\&\*\(\)\=\~\`\?\{\}\'\:\'\;\<\>\,]/", "", $_POST['ValorIvaMenosBono']);
 				$_POST['ValorTotal'] = preg_replace("/[\$\%\!\@\#\^\&\*\(\)\=\~\`\?\{\}\'\:\'\;\<\>\,]/", "", $_POST['ValorTotalFactura']);
 				$frm = vars_LOG($_POST);
+				// El campo no llega cuando la factura no utiliza bonos.
+				$bonos_redimidos = $frm['IDBonoFidelizacion'] ?? array();
+				if (!is_array($bonos_redimidos)) {
+					$bonos_redimidos = array($bonos_redimidos);
+				}
+				$frm['IDBonoFidelizacion'] = array_values(array_filter($bonos_redimidos, function ($id_bono) {
+					return $id_bono !== '' && $id_bono !== null;
+				}));
 				$frm['ValorTotalSinBono'] = preg_replace("/[\$\%\!\@\#\^\&\*\(\)\=\~\`\?\{\}\'\:\'\;\<\>\,]/", "", $frm['ValorTotalSinBono']);
 				$frm['ValorIVASinBono'] = preg_replace("/[\$\%\!\@\#\^\&\*\(\)\=\~\`\?\{\}\'\:\'\;\<\>\,]/", "", $frm['ValorIVASinBono']);
 				$frm['ValorBono'] = preg_replace("/[\$\%\!\@\#\^\&\*\(\)\=\~\`\?\{\}\'\:\'\;\<\>\,]/", "", $frm['ValorBono']);										
@@ -85,9 +93,13 @@ if ($permisos[0] >= 2) {
 					envia_bono_redimido($frm["IDCliente"], $valor_fid, $frm['IDPuntoVenta']);
 					//redimir puntos
 					fid_redimir_bono($frm["IDCliente"], $valor_fid, $frm['IDFactura'], $frm['IDPuntoVenta'], $frm['IDClienteRedimioBono']);
-
-					echo "<script>window.open('Movimiento/popBono.php?id=" . $frm['IDBonoFidelizacion'] . "&idpunto=" . $IDPuntoVenta . "','','width=550, height=650, scrollbars=yes');</script>";
 				} //end for
+
+				// Imprimir los bonos redimidos. El formulario entrega este campo como arreglo.
+				$bonos_impresion = implode('|', array_map('intval', $frm['IDBonoFidelizacion']));
+				if ($bonos_impresion !== '') {
+					echo "<script>window.open('Movimiento/popBono.php?id=" . rawurlencode($bonos_impresion) . "&idpunto=" . (int)$IDPuntoVenta . "','','width=550, height=650, scrollbars=yes');</script>";
+				}
 
 				if ((int)$frm["BonoIva"] > 0) {
 					$sql_bono_iva_redimido = "Update BonoIva set  IDFacturaRedime = '" . $frm['IDFactura'] . "', IDPuntoVentaRedime = '" . $frm['IDPuntoVenta'] . "',Disponible = 'N', FechaRedimido=NOW(), FechaTrEd = NOW(), UsuarioTrEd = '" . $frm['IDPuntoVenta'] . "' Where IDBonoIva = '" . $frm["BonoIva"] . "'";
@@ -1642,7 +1654,7 @@ function print_form($id, $newmode, $title, $submit_caption, $frm = "")
 			}
 		}
 
-		function selreferencia(REFERENCIA, NOMBRE, TALLA, CODIFICACION, CONT, MAXIMO, VALORU, DESCUENTOREF, VALORBRUTO, SEXO, TIPOTALLA, TIPOREFERENCIA) {
+		function selreferencia(REFERENCIA, NOMBRE, TALLA, CODIFICACION, CONT, MAXIMO, VALORU, DESCUENTOREF, VALORBRUTO, SEXO, TIPOTALLA, TIPOREFERENCIA, ESZAPATO) {
 
 			var items_total = 0;
 			Borrar(CONT);
@@ -1651,6 +1663,7 @@ function print_form($id, $newmode, $title, $submit_caption, $frm = "")
 			document.frm.elements["Sexo" + CONT].value = SEXO;
 			document.frm.elements["TipoTalla" + CONT].value = TIPOTALLA;
 			document.frm.elements["TipoReferencia" + CONT].value = TIPOREFERENCIA;
+			document.frm.elements["EsZapato" + CONT].value = ESZAPATO == "1" ? "1" : "0";
 			document.frm.elements["Numero" + CONT].value = REFERENCIA;
 			document.frm.elements["Nombre" + CONT].value = NOMBRE;
 			document.frm.elements["Talla" + CONT].value = TALLA;
@@ -1721,8 +1734,7 @@ function print_form($id, $newmode, $title, $submit_caption, $frm = "")
 			}
 
 			document.frm.elements["ITEM"].value = items_total;
-
-
+			promo_sandiego_zapatos();
 
 		}
 
@@ -1906,6 +1918,46 @@ function print_form($id, $newmode, $title, $submit_caption, $frm = "")
 		}
 
 
+		// Black Days: fechas inclusivas en la zona horaria de las tiendas.
+		function aplicar_black_days(fecha) {
+			fecha = fecha || new Intl.DateTimeFormat('sv-SE', {timeZone: 'America/Bogota', year: 'numeric', month: '2-digit', day: '2-digit'}).format(new Date());
+			// Promoción finalizada el 30 de noviembre, sin extensiones por almacén.
+			var activa = fecha >= '2026-11-26' && fecha <= '2026-11-30';
+			var items = [];
+			var pares = 0;
+			for (var n = 1; n <= Number(document.frm.ITEM.value); n++) {
+				var campo = document.frm.elements['DescuentoLin' + n];
+				if (campo.blackDaysAnterior !== undefined) {
+					campo.value = campo.blackDaysAnterior;
+					campo.style.background = campo.blackDaysColor;
+					delete campo.blackDaysAnterior;
+				}
+				var ref = document.frm.elements['Numero' + n].value.trim().toUpperCase();
+				var talla = Number(document.frm.elements['Talla' + n].value);
+				var cantidad = Number(document.frm.elements['Cantidad' + n].value);
+				// En facturación, talla 1 identifica productos sin talla (marroquinería y accesorios).
+				var excluida = /^(ZC|ZV(?:11|12|13|14|60|61|62)|ZWP|ZFR|ZSE|ZSP|CRE|CO(?:PL|RE)|OW28|OW95|RAPQ|TARJETA)/.test(ref);
+				if (activa && ref && talla > 1 && !excluida && cantidad > 0 && Number(document.frm.elements['Precio' + n].value) > 0) {
+					items.push(n);
+					pares += cantidad;
+				}
+			}
+			var observacion = document.frm.elements['ObservacionDescuento'];
+			if (/^Black Days 2026:/.test(observacion.value)) observacion.value = '';
+			if (!activa) return false;
+			var porcentaje = pares >= 3 ? 20 : (pares >= 2 ? 15 : (pares >= 1 ? 10 : 0));
+			items.forEach(function(n) {
+				var campo = document.frm.elements['DescuentoLin' + n];
+				campo.blackDaysAnterior = campo.value;
+				campo.blackDaysColor = campo.style.background;
+				// Precio ya contiene la rebaja de la referencia; este es el adicional.
+				campo.value = porcentaje;
+				campo.style.background = '#CCFFCC';
+			});
+			if (porcentaje) observacion.value = 'Black Days 2026: ' + porcentaje + '% adicional en calzado';
+			return true;
+		}
+
 		function calculatotal(value, cont) {
 			//alert("este");
 			var TotalSinIva = 0;
@@ -1924,6 +1976,7 @@ function print_form($id, $newmode, $title, $submit_caption, $frm = "")
 
 			//Verifico el total de la factura para descuento de alianza de referido
 			verifica_aplica_alianza_referido();
+			aplicar_black_days();
 
 			for (i = 1; i <= document.frm.ITEM.value; i++) {
 
@@ -2002,6 +2055,7 @@ function print_form($id, $newmode, $title, $submit_caption, $frm = "")
 
 		// Funcion para promocion pague dos lleve 3
 		function pague_2_lleve_3() {
+			if (aplicar_black_days()) return;
 			var IDPuntoVenta = IDPuntoVenta = parseInt(document.frm.IDPuntoVenta.value);
 			if (IDPuntoVenta == 20000000) {
 				if (document.frm.elements["DescuentoSegundoPar"].value == 1) {
@@ -2153,6 +2207,7 @@ function print_form($id, $newmode, $title, $submit_caption, $frm = "")
 
 
 		function promo_segundo_par() {
+			if (aplicar_black_days()) return;
 
 			var IDPuntoVenta = IDPuntoVenta = parseInt(document.frm.IDPuntoVenta.value);
 			if (IDPuntoVenta == 100000 || IDPuntoVenta == 2000000) {
@@ -2322,7 +2377,83 @@ function print_form($id, $newmode, $title, $submit_caption, $frm = "")
 			}
 		}
 
+		function promo_sandiego_producto_elegible(i) {
+			var referencia = document.frm.elements["Numero" + i].value;
+			var proveedor1 = referencia.substr(0, 2);
+			var proveedor2 = referencia.substr(0, 3);
+			var tipoReferencia = parseInt(document.frm.elements["TipoReferencia" + i].value, 10);
+			var tiposNoPromocionables = [11, 12, 13, 16, 20];
+			var referenciasExcluidas = ["COPL70CF", "COPL70NE", "CORE60CF", "CORE60NE", "CORE70CF", "CORE70NE", "CORE80CF", "CORE80NE", "CREMACM*", "CREMACN*", "OW28****", "OW95****", "RAPQ", "TARJETA", "ZSE1****", "ZSE2****", "ZSE3****", "ZSP1COMI", "ZSP1CONE"];
+
+			return document.frm.elements["Precio" + i].value != "" &&
+				document.frm.elements["Precio" + i].value != "0" &&
+				document.frm.elements["DescuentoCumple"].value == "0" &&
+				document.frm.elements["Talla" + i].value != "1" &&
+				tiposNoPromocionables.indexOf(tipoReferencia) === -1 &&
+				proveedor1.toUpperCase() != "ZC" &&
+				proveedor1.toUpperCase() != "ZT" &&
+				proveedor1.toUpperCase() != "ZV" &&
+				proveedor2.toUpperCase() != "ZWP" &&
+				proveedor2.toUpperCase() != "ZFR" &&
+				referenciasExcluidas.indexOf(referencia) === -1;
+		}
+
+
+		function promo_sandiego_zapatos() {
+			// Promoción finalizada: conservar únicamente los descuentos habituales.
+			var promocionActiva = false;
+			if (parseInt(document.frm.IDPuntoVenta.value, 10) !== 24) {
+				return;
+			}
+
+			var paresLinea = [];
+			for (var i = 1; i <= document.frm.ITEM.value; i++) {
+				var descuentoEspecial = getNum(document.frm.elements["Descuento" + i].value);
+				var esZapato = document.frm.elements["EsZapato" + i].value == "1";
+				var cantidad = parseInt(document.frm.elements["Cantidad" + i].value, 10) || 0;
+				// En San Diego, los zapatos con 10% de descuento de referencia también son línea.
+				if (esZapato && promo_sandiego_producto_elegible(i) && (descuentoEspecial == 0 || descuentoEspecial == 10) && cantidad > 0) {
+					paresLinea.push(i);
+				}
+			}
+
+			var totalParesLinea = 0;
+			paresLinea.forEach(function (i) {
+				totalParesLinea += parseInt(document.frm.elements["Cantidad" + i].value, 10) || 0;
+			});
+
+			// Retira únicamente esta promoción; PrimerDescuentoLin conserva la activa.
+			var observacion = document.frm.elements["ObservacionDescuento"].value;
+			if (observacion == "20% San Diego: 2 pares de zapatos" || observacion == "30% San Diego: 3 pares de zapatos" || observacion == "20% San Diego: 2 pares de zapatos (10% adicional)" || observacion == "30% San Diego: 3 pares de zapatos (20% adicional)") {
+				for (var j = 1; j <= document.frm.ITEM.value; j++) {
+					document.frm.elements["DescuentoLin" + j].value = document.frm.elements["PrimerDescuentoLin" + j].value;
+					document.frm.elements["DescuentoLin" + j].style.background = document.frm.elements["PrimerDescuentoLin" + j].value != "" ? "#CCFFCC" : "#FFFFFF";
+				}
+				document.frm.elements["ObservacionDescuento"].value = "";
+				// Recalcula la promoción vigente para los casos que ya no son exactos.
+				promo_segundo_par();
+			}
+
+			if (!promocionActiva) {
+				return;
+			}
+
+			var porcentajeObjetivo = totalParesLinea === 2 ? 20 : (totalParesLinea === 3 ? 30 : 0);
+			if (porcentajeObjetivo > 0) {
+				paresLinea.forEach(function (i) {
+					var descuentoBase = getNum(document.frm.elements["Descuento" + i].value);
+					var porcentaje = porcentajeObjetivo - (descuentoBase == 10 ? 10 : 0);
+					document.frm.elements["DescuentoLin" + i].value = porcentaje;
+					document.frm.elements["DescuentoLin" + i].style.background = "#CCFFCC";
+				});
+				var adicional = porcentajeObjetivo == 20 ? 10 : 20;
+				document.frm.elements["ObservacionDescuento"].value = porcentajeObjetivo + "% San Diego: " + totalParesLinea + " pares de zapatos (" + adicional + "% adicional)";
+			}
+		}
+
+
 		function promo_segundo_par_con_talla() {
+			if (aplicar_black_days()) return;
 			var IDPuntoVenta = IDPuntoVenta = parseInt(document.frm.IDPuntoVenta.value);
 			for (i = 1; i <= document.frm.ITEM.value; i++) {
 				var referencia = document.frm.elements["Numero" + i].value;
@@ -2536,7 +2667,7 @@ function print_form($id, $newmode, $title, $submit_caption, $frm = "")
 
 
 			var IDPuntoVenta = IDPuntoVenta = parseInt(document.frm.IDPuntoVenta.value);
-			if (IDPuntoVenta == 1000000000) {
+			if (IDPuntoVenta >= 1) {
 				var DESCUENTOREF = 0;
 				var Promo1 = document.frm.elements["Promo1"].value;
 				var semanacumple = "N";
@@ -2726,9 +2857,11 @@ function print_form($id, $newmode, $title, $submit_caption, $frm = "")
 
 
 
-			//PROMOCION 1 Par 5% 2 Pares 10% y 3 Pares 15% solo de linea y saldos
+			// PROMOCION: 5% adicional por dos pares y 10% adicional por tres o mas pares, solo de linea y saldos
 
 			var ref_descuento = new Array();
+			// Billetera, Portacelulares, Cosmetiqueras, Accesorios y Pequeña Marroq.
+			var tipos_referencia_no_aplican_promocion = [11, 12, 13, 16, 20];
 			for (i = 1; i <= document.frm.ITEM.value; i++) {
 
 				var referencia = document.frm.elements["Numero" + i].value;
@@ -2736,6 +2869,7 @@ function print_form($id, $newmode, $title, $submit_caption, $frm = "")
 				var proveedor2 = referencia.substr(0, 3);
 				var proveedor3 = referencia.substr(0, 1);
 				var talla = document.frm.elements["Talla" + i].value;
+				var tipo_referencia = parseInt(document.frm.elements["TipoReferencia" + i].value, 10);
 
 				if (proveedor1 != "ZB" && proveedor1 != "zb" && proveedor1 != "ZM" && proveedor1 != "zm" && proveedor1 != "ZQ" && proveedor1 != "zq" && proveedor1 != "ZU" && proveedor1 != "zu" && proveedor1 != "ZC" && proveedor1 != "zc" && proveedor2 != "ZWP" && proveedor2 != "zwp" && proveedor1 != "un" && proveedor2 != "un" && proveedor1 != "o" && proveedor1 != "O" && proveedor2 != "zwl" && proveedor2 != "ZWL") {
 					if (document.frm.elements["ProductoNoAplica"].value == "S") {
@@ -2748,7 +2882,7 @@ function print_form($id, $newmode, $title, $submit_caption, $frm = "")
 
 				if (document.frm.elements["Descuento" + i].value >= 0 && document.frm.elements["Precio" + i].value != '' && document.frm.elements["Precio" + i].value != '0') {
 
-					if (talla != "1" && semanacumple == "N" && document.frm.elements["DescuentoCumple"].value == "0" && proveedor1 != "ZC" && proveedor1 != "zc" && proveedor1 != "ZT" && proveedor1 != "zt" && proveedor1 != "ZV" && proveedor1 != "zv" && proveedor2 != "ZWP" && proveedor2 != "zwp" && proveedor2 != "ZFR" && proveedor2 != "zfr" && referencia != "COPL70CF" && referencia != "COPL70NE" && referencia != "CORE60CF" && referencia != "CORE60NE" && referencia != "CORE70CF" && referencia != "CORE70NE" && referencia != "CORE80CF" && referencia != "CORE80NE" && referencia != "CREMACM*" && referencia != "CREMACN*" && referencia != "OW28****" && referencia != "OW95****" && referencia != "RAPQ" && referencia != "TARJETA" && referencia != "ZSE1****" && referencia != "ZSE2****" && referencia != "ZSE3****" && referencia != "ZSP1COMI" && referencia != "ZSP1CONE") {
+					if (talla != "1" && semanacumple == "N" && document.frm.elements["DescuentoCumple"].value == "0" && tipos_referencia_no_aplican_promocion.indexOf(tipo_referencia) === -1 && proveedor1 != "ZC" && proveedor1 != "zc" && proveedor1 != "ZT" && proveedor1 != "zt" && proveedor1 != "ZV" && proveedor1 != "zv" && proveedor2 != "ZWP" && proveedor2 != "zwp" && proveedor2 != "ZFR" && proveedor2 != "zfr" && referencia != "COPL70CF" && referencia != "COPL70NE" && referencia != "CORE60CF" && referencia != "CORE60NE" && referencia != "CORE70CF" && referencia != "CORE70NE" && referencia != "CORE80CF" && referencia != "CORE80NE" && referencia != "CREMACM*" && referencia != "CREMACN*" && referencia != "OW28****" && referencia != "OW95****" && referencia != "RAPQ" && referencia != "TARJETA" && referencia != "ZSE1****" && referencia != "ZSE2****" && referencia != "ZSE3****" && referencia != "ZSP1COMI" && referencia != "ZSP1CONE") {
 
 						if (talla == "1") {
 							var marroquineria = "S";
@@ -2768,36 +2902,7 @@ function print_form($id, $newmode, $title, $submit_caption, $frm = "")
 
 
 
-			var contador_linea = ref_descuento.length;
-			switch (contador_linea) {
-				case 1:
-					ref_descuento.forEach((element) => {
-						// Solo aplica si no tiene descuento
-						if (document.frm.elements["Descuento" + element].value == 0) {
-							porcentaje_descuento = 5;
-							document.frm.elements["DescuentoLin" + element].value = porcentaje_descuento;
-							document.frm.elements["DescuentoLin" + element].style.background = "#CCFFCC";
-							document.frm.elements["ObservacionDescuento"].value = "5% a todo lo de saldos";
-						}
-					})
-					break;
-				case 2:
-					ref_descuento.forEach((element) => {
-						porcentaje_descuento = 10;
-						document.frm.elements["DescuentoLin" + element].value = porcentaje_descuento;
-						document.frm.elements["DescuentoLin" + element].style.background = "#CCFFCC";
-						document.frm.elements["ObservacionDescuento"].value = "10% a todo lo de saldos/linea";
-					})
-					break;
-				case 3:
-					ref_descuento.forEach((element) => {
-						porcentaje_descuento = 15;
-						document.frm.elements["DescuentoLin" + element].value = porcentaje_descuento;
-						document.frm.elements["DescuentoLin" + element].style.background = "#CCFFCC";
-						document.frm.elements["ObservacionDescuento"].value = "15% a todo lo de saldos";
-					})
-					break;
-			}
+			// Promoción general por pares inactiva: conservar los descuentos habituales.
 
 
 
@@ -3705,6 +3810,7 @@ function print_form($id, $newmode, $title, $submit_caption, $frm = "")
 			pague_2_lleve_3();
 			promo_segundo_par();
 			promo_segundo_par_con_talla();
+			promo_sandiego_zapatos();
 			recalcularvalores();
 
 		} //end function
@@ -3791,6 +3897,11 @@ function print_form($id, $newmode, $title, $submit_caption, $frm = "")
 															else:
 																$consecutivosig = get_maxID("Factura WHERE IDPuntoVenta = '$IDPuntoVenta' and FechaFactura >='2022-11-21 00:00:00'", "NumeroFactura");
 															endif;
+
+														// San Diego: iniciar en 18980 y continuar con el consecutivo calculado.
+														if ((int)$IDPuntoVenta === 24) {
+															$consecutivosig = max(18980, (int)$consecutivosig);
+														}
 
 
 															/*
@@ -3891,8 +4002,22 @@ function print_form($id, $newmode, $title, $submit_caption, $frm = "")
 														</td>
 													</tr>
 													<tr>
-														<td class=col1>Numero pedido payu</td>
+														<td class=col1>Nro Ped</td>
 														<td class=col2><input type="text" class="tbox" name="NumeroPayu" size="15" value='<?php echo $r->NumeroPayu; ?>'></td>
+														<td class=col1>Medio de pago</td>
+														<td class=col2>
+															<select class="tbox" name="MedioPagoPedido">
+																<option value="">Seleccione</option>
+																<option value="Addi"<?php if (($frm['MedioPagoPedido'] ?? '') == 'Addi') echo ' selected'; ?>>Addi</option>
+																<option value="PayU"<?php if (($frm['MedioPagoPedido'] ?? '') == 'PayU') echo ' selected'; ?>>PayU</option>
+																<option value="Wompi"<?php if (($frm['MedioPagoPedido'] ?? '') == 'Wompi') echo ' selected'; ?>>Wompi</option>
+																<option value="Transferencia"<?php if (($frm['MedioPagoPedido'] ?? '') == 'Transferencia') echo ' selected'; ?>>Transferencia</option>
+															</select>
+														</td>
+													</tr>
+													<tr>
+														<td class=col1></td>
+														<td class=col2></td>
 														<td class=col1>N&uacute;mero registro</td>
 														<td class=col2><input type="number" class="tbox" name="NumeroRegistro" id="NumeroRegistro" class="NumeroRegistro" size="15" value='<?php echo $r->NumeroRegistro; ?>'></td>
 													</tr>
@@ -4427,7 +4552,7 @@ function print_form($id, $newmode, $title, $submit_caption, $frm = "")
 															<td align="left"><input type=text readonly name=Nombre<?= $i ?> value="<?php echo $frm[$nombre] ?>" class="tbox" size=10 title="Nombre"></td>
 															<td align="left"><input type=hidden name=IDCodificacion<?= $i ?> id="IDCodificacion<?= $i ?>" value="<?php echo $frm[$idcodificacion] ?>"></td>
 															<!--<td align="center"><input type=text name=Cantidad<?= $i ?> id=Cantidad<?= $i ?> value="<?php echo $frm[$cantidad] ?>" class="tbox" size=5 onblur=" pague_2_lleve_3();promo_segundo_par();promo_segundo_par_con_talla(); if(!compruebamaximo(this.value,<?= $i ?>)) this.value = ''; else calculatotal(this.value,<?= $i ?>);"></td>-->
-															<td align="center"><input type=number name=Cantidad<?= $i ?> id=Cantidad<?= $i ?> value="<?php echo $frm[$cantidad] ?>" class="tbox" size=5 onblur="promo_segundo_par(); promo_segundo_par_con_talla(); pague_2_lleve_3(); if(!compruebamaximo(this.value,<?= $i ?>)) this.value = ''; else calculatotal(this.value,<?= $i ?>);" min="1" max="10" oninput="if(this.value > 10) this.value = 10; if(this.value < 1) this.value = 1;"></td>
+															<td align="center"><input type=number name=Cantidad<?= $i ?> id=Cantidad<?= $i ?> value="<?php echo $frm[$cantidad] ?>" class="tbox" size=5 onblur="promo_segundo_par(); promo_segundo_par_con_talla(); pague_2_lleve_3(); promo_sandiego_zapatos(); if(!compruebamaximo(this.value,<?= $i ?>)) this.value = ''; else calculatotal(this.value,<?= $i ?>);" min="1" max="10" oninput="if(this.value > 10) this.value = 10; if(this.value < 1) this.value = 1;"></td>
 															<td align="left"><input type=text readonly id="ValorU<?= $i ?>" name=ValorU<?= $i ?> value="<?php echo $frm[$valoru] ?>" class="tbox" size=10 onblur=" setvalor(this.value,<?= $i ?>);calculatotal(this.value,<?= $i ?>); "></td>
 															<td align="center">
 																<input type=text name="DescuentoLin<?= $i ?>" value="<?php echo $frm[$descuentolin] ?>" onblur="calculatotal(this.value,<?= $i ?>);" onblur="calculatotal(this.value,<?= $i ?>);" class="tbox descuento_linea" size=3 maxlength="3" <?php if ($habilita_descuento == "N") echo "readonly"; ?>>
@@ -4441,6 +4566,7 @@ function print_form($id, $newmode, $title, $submit_caption, $frm = "")
 																<input type=hidden name=Sexo<?= $i ?> value="<?php echo $frm[$Sexo] ?>">
 																<input type=hidden name=TipoTalla<?= $i ?> value="<?php echo $frm[$TipoTalla] ?>">
 																<input type=hidden name=TipoReferencia<?= $i ?> value="<?php echo $frm[$TipoReferencia] ?>">
+																<input type=hidden name=EsZapato<?= $i ?> value="<?php echo $frm['EsZapato' . $i] ?? '' ?>">
 															</td>
 															<td align="left">
 																<input type=hidden name=Descuento<?= $i ?> value="<?php echo $frm[$descuento] ?>">
@@ -4522,8 +4648,8 @@ function print_form($id, $newmode, $title, $submit_caption, $frm = "")
 											<td class="col2">
 												<select name="ValorEnvioFactura" id="ValorEnvioFactura" class="tbox" onchange="recalcular_valores_factura_con_bono()">
 													<option value="0">Seleccione</option>
-													<option value="7000">Envio Local</option>
-													<option value="10000">Envio Nacional</option>
+													<option value="18000">Envio Local</option>
+													<option value="18000">Envio Nacional</option>
 												</select>
 											</td>
 										</tr>
