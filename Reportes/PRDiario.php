@@ -79,10 +79,9 @@ ob_start();
 	body {
 		font-family: DejaVu Sans Condensed, DejaVu Sans, sans-serif;
 		font-size: 9pt;
-		margin: 0 0 0 6mm;
-		padding: 0 2mm 1mm 1mm;
-		width: 62mm;
-		box-sizing: border-box;
+		margin: 0 5mm;
+		padding: 0 0 1mm 0;
+		width: 64mm;
 		color: #000;
 	}
 
@@ -94,8 +93,7 @@ ob_start();
 	}
 
 	td {
-		overflow-wrap: break-word;
-		word-wrap: break-word;
+		box-sizing: border-box;
 		vertical-align: top;
 	}
 
@@ -125,10 +123,10 @@ ob_start();
 	}
 
 	.report-table td {
-		font-size: 6.9pt;
+		font-size: 6.5pt;
 		line-height: 1.1;
 		padding: 1px 0.4mm;
-		overflow: hidden;
+		white-space: nowrap;
 	}
 
 	.report-table .head td {
@@ -148,6 +146,27 @@ ob_start();
 		font-size: 6.3pt;
 	}
 
+	.credit-table td:nth-child(1) { width: 15%; }
+	.credit-table td:nth-child(2) { width: 22%; }
+	.credit-table td:nth-child(3) { width: 13%; }
+	.credit-table td:nth-child(4) { width: 13%; }
+	.credit-table td:nth-child(5) { width: 19.5%; }
+	.credit-table td:nth-child(6) { width: 19.5%; }
+
+	.payment-table td:nth-child(1) { width: 45%; }
+	.payment-table td:nth-child(2) { width: 20%; }
+	.payment-table td:nth-child(3) { width: 35%; }
+
+	.pdf-link {
+		text-align: center;
+	}
+
+	@media print {
+		.pdf-link {
+			display: none;
+		}
+	}
+
 	.border-top {
 		border-top: 1px dotted #000;
 		margin-top: 3px;
@@ -158,9 +177,9 @@ ob_start();
 <body><table id="#content"><tr><td class="report-header">IMACAL <?php
 																								$fecha_gen = date("Y-m-d H:i:s");
 																								echo $tipo_emp = ($fecha_gen >= "2019-07-19 00:00:00") ? "SAS" : "LTDA";
-																						?><br>Nit 860033182-4<br>Almacen <?= $r_puntoventa->Nombre ?><br>No. De Serial <?= $r_puntoventa->EquipoComputo ?><br>Fecha Generacion: <?= date("Y-m-d"); ?><br>Fecha Reporte: <?php echo $_GET["Fecha"] ?></td></tr><tr><td class='mainbg'><table class="report-table border-top" border="0" cellspacing="0" cellpadding="0"><tr class="head"><td class="navpic" style="width: 13%;" nowrap>No.</td><td class="navpic" style="width: 25%;" align="center">Ref</td><td class="navpic" style="width: 17%;" align="center" nowrap>Vr. Unit.</td><td class="navpic" style="width: 8%;" align="center" nowrap>Pares</td>
+																						?><br>Nit 860033182-4<br>Almacen <?= $r_puntoventa->Nombre ?><br>No. De Serial <?= $r_puntoventa->EquipoComputo ?><br>Fecha Generacion: <?= date("Y-m-d"); ?><br>Fecha Reporte: <?php echo $_GET["Fecha"] ?></td></tr><tr><td class='mainbg'><table class="report-table border-top" border="0" cellspacing="0" cellpadding="0"><tr class="head"><td class="navpic" style="width: 13%;" nowrap>No.</td><td class="navpic" style="width: 22%;" align="center">Ref</td><td class="navpic" style="width: 17%;" align="center" nowrap>Vr. Unit.</td><td class="navpic" style="width: 8%;" align="center" nowrap>Pares</td>
 	<td class="navpic" style="width: 20%;" align="center" nowrap>Pago</td>
-	<td class="navpic" style="width: 16%;" align="center" nowrap>IVA</td>
+	<td class="navpic" style="width: 20%;" align="center" nowrap>IVA</td>
 </tr>
 <?php
 foreach ($r_facturas as $key => $valor) {
@@ -317,7 +336,7 @@ while ($array_formapago = db_fetch_array($qry_formapago)) {
 
 ?>
 
-<table class="border-top" id="#content">
+<table class="payment-table border-top" id="#content">
 	<tr>
 		<td class="rowform" align="left" nowrap>Forma de Pago </td>
 		<td class="rowform" align="right" nowrap>Registros</td>
@@ -379,7 +398,7 @@ while ($array_credito = db_fetch_array($qry_credito)) {
 } //end while( $r_facturas = db_fetch_array( $qry_facturas ) )
 
 ?>
-<table class="report-table border-top">
+<table class="report-table credit-table border-top">
 	<tr>
 		<td class="navpic" nowrap>No.</td>
 		<td class="navpic" align="center" nowrap>Almac</td>
@@ -446,7 +465,7 @@ while ($array_credito = db_fetch_array($qry_credito)) {
 		</td>
 	</tr>
 	<tr>
-		<td class="navpic" colspan="6" align="center" nowrap>
+		<td class="navpic pdf-link" colspan="6" nowrap>
 			<a href="/admin/files/facturas/RDiario<?= $r_puntoventa->Codigo . $Fecha ?>.pdf">pdf</a>
 		</td>
 	</tr>
