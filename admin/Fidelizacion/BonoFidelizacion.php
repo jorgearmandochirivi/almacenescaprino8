@@ -232,7 +232,7 @@ else
 
 <tr>
   <td nowrap class=row1>
-  	<a href="../Movimiento/popBono.php?id=<?php echo $r->IDBonoFidelizacion; ?>" target="_blank">		
+	<a href="popBono.php?id=<?php echo $r->IDBonoFidelizacion; ?>" target="_blank">
   		<?php echo $r->IDBonoFidelizacion ?>
 	</a>
 	<?php if($_GET["QryString"]){ ?>
