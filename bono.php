@@ -3,13 +3,17 @@ $id = filter_var($_GET['id'] ?? null, FILTER_VALIDATE_INT, ['options' => ['min_r
 $firma = $_GET['firma'] ?? null;
 $_GET = $_POST = [];
 require_once __DIR__ . '/admin/lib/bonos.php';
-$clave = (string)getenv('BONOS_LINK_KEY');
-if (!$id || !is_string($firma) || strlen($clave) < 32 || !preg_match('/^[a-f0-9]{64}$/D', $firma)) {
+if (!$id || !is_string($firma) || !preg_match('/^[a-f0-9]{64}$/D', $firma)) {
     http_response_code(404);
     exit;
 }
 require __DIR__ . '/admin/config.inc.php';
 ini_set('display_errors', '0');
+$clave = claveBonos();
+if (strlen($clave) < 32) {
+    http_response_code(404);
+    exit;
+}
 header('Cache-Control: private, no-store');
 header('Referrer-Policy: no-referrer');
 header('X-Robots-Tag: noindex, nofollow');

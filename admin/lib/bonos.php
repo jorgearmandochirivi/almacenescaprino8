@@ -18,6 +18,14 @@ function sesionBonos(bool $permitirTienda = false): ?array
     return null;
 }
 
+// Clave de los enlaces: define("BONOS_LINK_KEY", "...") en admin/config.inc.php o, si no está, la variable del servidor.
+// Requiere haber cargado config.inc.php. No cambiarla: los enlaces ya enviados dejarían de abrir.
+function claveBonos(): string
+{
+    $clave = defined('BONOS_LINK_KEY') ? (string)constant('BONOS_LINK_KEY') : '';
+    return $clave !== '' ? $clave : (string)getenv('BONOS_LINK_KEY');
+}
+
 function firmaBono(array $bono, string $clave): string
 {
     if (strlen($clave) < 32) {
